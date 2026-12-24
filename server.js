@@ -12,14 +12,6 @@ const indexFile = path.join(__dirname, 'index.html');
 
 app.disable('x-powered-by');
 
-app.get('/', (_req, res) => {
-  res.sendFile(indexFile);
-});
-
-app.get('/index.html', (_req, res) => {
-  res.sendFile(indexFile);
-});
-
 app.use((_req, res) => {
   res.sendFile(indexFile);
 });

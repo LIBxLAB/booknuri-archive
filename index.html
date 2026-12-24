@@ -32,12 +32,10 @@
   /* ===== 홈 첫 화면 ===== */
   .eyebrow{letter-spacing:3px;text-transform:uppercase;color:#67817b;font-size:14px;font-weight:700}
   .hero{text-align:center;padding:50px 0 60px}
-  .hero h1{font-size:clamp(34px,5vw,60px);margin:14px 0;font-weight:800}
+  .hero h1{font-size:clamp(34px,5vw,60px);margin:14px 0;font-weight:800;color:#264e40}
   .hero p{color:var(--sub);font-size:18px}
-  .hero h1{color:#264e40}
   .hero h1 .next{color:#759272}
   .section-title{display:flex;align-items:baseline;gap:14px;margin:10px 0 6px}
-  .section-title h2{font-size:28px}
   .section-desc{color:var(--sub);margin-bottom:28px}
   /* 홈 표지 목록: 안내 글보다 넓게, 표지는 크게 */
   #homeGrid{
@@ -67,21 +65,16 @@
   .book .noimg{color:var(--sub);font-size:14px;text-align:center}
   .card h3{font-size:20px;margin-top:10px}
   .card .desc{font-size:13px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .card .author{font-size:18px;margin-top:2px}
-  .meta{display:flex;align-items:center;gap:8px;margin-top:6px}
   /* 읽음 표시 동그라미 (누르면 바뀜) */
   .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--point2);display:inline-block}
   .dot.on{background:var(--point2)}
-  .badge{font-size:12px;padding:1px 8px;border-radius:20px;border:1px solid var(--line)}
-  .badge.own{background:var(--point);color:#fff;border-color:var(--point)}
   .empty{color:var(--sub);padding:40px;text-align:center;grid-column:1/-1}
 
   /* ===== 검색 ===== */
   .searchbox{width:100%;padding:16px 20px;font-size:17px;border:2px solid var(--line);border-radius:40px;background:var(--paper);margin-bottom:20px}
   .searchbox:focus{outline:none;border-color:var(--point2)}
   .filters{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin-bottom:30px}
-  .frow{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:6px 0}
-  .frow b{width:80px;color:var(--point)}
+  .frow{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:6px 0 0}
   .frow label{cursor:pointer;font-size:15px}
 
   /* ===== 책 정보 ===== */
@@ -123,13 +116,12 @@
   .ftabs{display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:10px}
   .ftabs button{background:none;border:1px solid var(--line);border-radius:20px;padding:6px 16px;font-size:15px;color:var(--point)}
   .ftabs button.on{background:#264e40;color:#fff;border-color:#264e40}
-  .frow{padding:6px 0 0}
   .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#f4f5f0;gap:2px}
   .seg button{border:none;background:none;padding:6px 16px;border-radius:999px;font-size:14px;color:var(--point);cursor:pointer;transition:background .15s,color .15s}
   .seg button:hover:not(.on){background:#e9ece4}
   .seg button.on{background:#264e40;color:#fff}
   .seg button:focus-visible{outline:2px solid var(--point2);outline-offset:2px}
-  .frow-topics{display:flex;align-items:center;gap:12px 16px;flex-wrap:nowrap}
+  .frow-topics{gap:12px 16px;flex-wrap:nowrap}
   .seg-sm{flex-shrink:0}
   .seg-sm button{padding:4px 12px;font-size:13px}
   .reset-ico{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--sub);cursor:pointer;flex-shrink:0;margin-left:auto;transition:color .15s,border-color .15s,background .15s}
@@ -139,7 +131,7 @@
 
   /* 작가 + 읽음/소장 한 줄, 표지 오른쪽 끝에 맞춤 */
   .card .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
-  .card .row .author{margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .row .author{font-size:18px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card .meta{display:flex;align-items:center;gap:6px;margin:0;flex-shrink:0}
   .card .own{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--sub)}
   .card .own.on{background:#e5e9df;color:#264e40;border-color:#d1d5cc}
@@ -425,24 +417,23 @@ function buildFilters(){
     `</div>`;
   setFTab(fTab);
 }
-function setSegFilter(group,val){
-  if(group==='genre')fGenre=val;
-  else if(group==='country')fCountry=val;
+function updateSegUI(group,val){
   document.querySelectorAll(`#filters .frow[data-g="${group}"] .seg button`).forEach(btn=>{
     const on=btn.dataset.val===val;
     btn.classList.toggle('on',on);
     btn.setAttribute('aria-checked',on?'true':'false');
   });
+}
+function setSegFilter(group,val){
+  if(group==='genre')fGenre=val;
+  else if(group==='country')fCountry=val;
+  updateSegUI(group,val);
   setFTab(fTab);
   renderSearch();
 }
 function setTopicMode(mode){
   fTopicMode=mode==='and'?'and':'or';
-  document.querySelectorAll('#filters .frow[data-g="topics"] .seg button').forEach(btn=>{
-    const on=btn.dataset.val===fTopicMode;
-    btn.classList.toggle('on',on);
-    btn.setAttribute('aria-checked',on?'true':'false');
-  });
+  updateSegUI('topics',fTopicMode);
   renderSearch();
 }
 function resetTopics(){
@@ -724,8 +715,6 @@ async function applyAutoBook(index){
       console.warn('Detail/AI fetch skipped:',err);
     }
   }
-  const setRadio=(n,v)=>{if(!v)return;document.querySelectorAll(`[name=${n}]`).forEach(i=>i.checked=i.value===v);};
-  const setChecks=(n,arr)=>{if(!Array.isArray(arr)||!arr.length)return;document.querySelectorAll(`[name=${n}]`).forEach(i=>i.checked=arr.includes(i.value));};
   if(merged.isbn)$('f_isbn').value=cleanIsbn(merged.isbn);
   if(merged.title)$('f_title').value=merged.title;
   if(merged.desc)$('f_desc').value=merged.desc;
@@ -737,9 +726,9 @@ async function applyAutoBook(index){
   // YES24 preview URL 우선 사용, GAS 재배포 전에는 storeUrl의 상품 번호로 규칙 생성
   const realPreview=safeUrl(merged.preview)||yes24PreviewFromStore(storeUrlVal);
   if(realPreview)$('f_preview').value=realPreview;
-  if(merged.genre)setRadio('genre',merged.genre);
-  if(merged.country)setRadio('country',merged.country);
-  if(merged.topics?.length)setChecks('topic',merged.topics);
+  if(merged.genre)setFormChoices('genre',merged.genre);
+  if(merged.country)setFormChoices('country',merged.country);
+  if(merged.topics?.length)setFormChoices('topic',merged.topics);
   const selectedTopics=[...document.querySelectorAll('[name=topic]:checked')].map(i=>i.value);
   const cleanKeywords=excludeTopicKeywords(merged.keywords,selectedTopics);
   if(cleanKeywords.length)$('f_kw').value=cleanKeywords.slice(0,7).join(', ');
@@ -750,6 +739,9 @@ async function applyAutoBook(index){
   $('f_title').scrollIntoView({behavior:'smooth',block:'center'});
 }
 
+function setFormChoices(name,val){
+  document.querySelectorAll(`[name=${name}]`).forEach(i=>i.checked=Array.isArray(val)?val.includes(i.value):i.value===val);
+}
 function openAdd(){
   editingId=null; $('bookForm').reset(); resetAutoSearch();
   $('formTitle').textContent='새책 추가하기'; $('submitBtn').textContent='추가하기';
@@ -761,8 +753,7 @@ function openEdit(id){
   $('f_title').value=b.title; $('f_desc').value=b.desc; $('f_author').value=b.author; $('f_pub').value=b.publisher;
   $('f_kw').value=(b.keywords||[]).join(', '); $('f_cover').value=b.cover||'';
   $('f_store').value=b.storeUrl||''; $('f_preview').value=b.preview||'';
-  const set=(n,v)=>document.querySelectorAll(`[name=${n}]`).forEach(i=>i.checked=Array.isArray(v)?v.includes(i.value):i.value===v);
-  set('owned',b.owned); set('read',b.read?'1':'0'); set('genre',b.genre); set('country',b.country); set('topic',b.topics||[]);
+  setFormChoices('owned',b.owned); setFormChoices('read',b.read?'1':'0'); setFormChoices('genre',b.genre); setFormChoices('country',b.country); setFormChoices('topic',b.topics||[]);
   $('pdfHint').textContent=b.hasPdf?'✅ PDF가 등록되어 있어요. 새 파일을 고르면 바뀝니다.':'';
   $('formTitle').textContent='책 정보 편집'; $('submitBtn').textContent='저장하기';
   $('cancelBtn').style.display='inline-block'; $('bulkBox').style.display='none'; go('add');
@@ -908,16 +899,16 @@ buildFilters(); buildFormOpts(); go('home');
   // ===== 도서 자동 검색 설정 (Google Apps Script 웹 앱 /exec 주소) =====
   // /gas/Code.gs 배포 후 발급받은 웹 앱 URL을 아래에 입력하세요. (API 키는 여기에 넣지 마세요!)
   // 비워 두어도 기존 수동 등록·수정·삭제·CSV 일괄 등록은 정상 작동합니다.
-  const GAS_SEARCH_URL = "https://script.google.com/macros/s/AKfycbzeXL1ToefrwWyzVTKsNAx_KHV3K9AZyygAb56u0G1xwh6JGkn8uUbVkzxGC_7See2o/exec";
+  const GAS_SEARCH_URL = "https://script.google.com/macros/s/AKfycbx6FI6Ug_g4X5hSGh7Kp8rrJFTeuTEE0MurgYMGF_lp-jRzO6GsGSPqDW3HuYJ2q4mn6Q/exec";
 
   // Firebase 콘솔 > 프로젝트 설정 > 내 앱에서 복사한 값으로 바꿔 주세요.
   const firebaseConfig = {
-    apiKey: "AIzaSyCSlWrq2Rvtuvg67xeY0gjmyK4rbB4787U",
-    authDomain: "book-archive-9ceb0.firebaseapp.com",
-    projectId: "book-archive-9ceb0",
-    storageBucket: "book-archive-9ceb0.firebasestorage.app",
-    messagingSenderId: "648591727576",
-    appId: "1:648591727576:web:a2a098d7a8d9db2d52f0ad"
+    apiKey: "AIzaSyByqyDVIOrTPRWDWc6ms6_XyrCptDX4O8c",
+    authDomain: "booknuri-archive-83dc3.firebaseapp.com",
+    projectId: "booknuri-archive-83dc3",
+    storageBucket: "booknuri-archive-83dc3.firebasestorage.app",
+    messagingSenderId: "673388222293",
+    appId: "1:673388222293:web:190746dbee5843cb6e81dc"
   };
 
   const app = initializeApp(firebaseConfig);

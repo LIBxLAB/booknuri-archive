@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>책 사이의 길</title>
+<meta name="description" content="등록된 책의 작가, 출판사, 키워드를 따라 다음 이야기로 이어지는 도서 아카이브">
+<meta property="og:title" content="책 사이의 길">
+<meta property="og:description" content="등록된 책의 작가, 출판사, 키워드를 따라 다음 이야기로 이어지는 도서 아카이브">
+<style>
+  /* ===== 기본 색상과 글꼴 ===== */
+  :root{
+    --bg:#ffffff; --paper:#ffffff; --ink:#2b2b2b; --sub:#7a857f;
+    --point:#264e40;   /* 진한 초록: 로고 '책 사이의 길', 제목 */
+    --point2:#759272;  /* 연한 초록: 강조 */
+    --line:#e5e9df;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Pretendard','Noto Sans KR','Malgun Gothic',sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+  button{font-family:inherit;cursor:pointer}
+
+  /* ===== 상단 메뉴 ===== */
+  header{position:sticky;top:0;z-index:10;background:var(--paper);border-bottom:1px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center;padding:16px 40px}
+  .logo{font-size:22px;font-weight:800;color:var(--point);cursor:pointer}
+  nav button{background:none;border:none;font-size:16px;margin-left:24px;color:var(--ink);padding:6px 2px;border-bottom:2px solid transparent}
+  nav button.active,nav button:hover{color:var(--point);border-color:var(--point)}
+
+  main{max-width:1200px;margin:0 auto;padding:40px 24px 80px}
+  .view{display:none} .view.show{display:block}
+
+  /* ===== 홈 첫 화면 ===== */
+  .eyebrow{letter-spacing:3px;text-transform:uppercase;color:#67817b;font-size:14px;font-weight:700}
+  .hero{text-align:center;padding:50px 0 60px}
+  .hero h1{font-size:clamp(34px,5vw,60px);margin:14px 0;font-weight:800}
+  .hero p{color:var(--sub);font-size:18px}
+  .hero h1{color:#264e40}
+  .hero h1 .next{color:#759272}
+  .section-title{display:flex;align-items:baseline;gap:14px;margin:10px 0 6px}
+  .section-title h2{font-size:28px}
+  .section-desc{color:var(--sub);margin-bottom:28px}
+  /* 홈 표지 목록: 안내 글보다 넓게, 표지는 크게 */
+  #homeGrid{
+    width:min(1600px, calc(100vw - 64px));
+    margin-left:calc(50% - min(800px, 50vw - 32px));   /* 가운데를 기준으로 왼쪽으로 넓힘 */
+    grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+    gap:44px 34px;
+  }
+  /* 책 검색 표지 목록: 홈처럼 왼쪽으로 넓히고 조금 크게 */
+  #search .grid{
+    width:min(1600px, calc(100vw - 64px));
+    margin-left:calc(50% - min(800px, 50vw - 32px));
+    grid-template-columns:repeat(auto-fill,minmax(210px,1fr));   /* 기존 180px → 210px */
+    gap:40px 30px;
+  }
+  /* ===== 책 카드 목록 ===== */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:34px 26px}
+  .card{cursor:pointer;transition:transform .2s}
+  .card:hover{transform:translateY(-6px)}
+  /* 책 모양 배경: 왼쪽 책등 그림자 + 책장 겹침 효과 */
+  .book{aspect-ratio:3/4;background:linear-gradient(90deg,#d1d5cc 0 8px,#e5e9df 8px);  
+    border-radius:4px 10px 10px 4px;  padding:0px 0px 0px 8px;   /* 왼쪽 8px은 책등이라 그만큼 더 줌 */
+     box-shadow:0 10px 20px rgba(0,0,0,.12);
+    display:flex;align-items:center;justify-content:center;overflow:hidden}
+  /* 표지 비율을 유지하고 잘리지 않게 표시 (작은 원본 이미지도 동일 크기로 맞춤) */
+  .book img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(2px 2px 5px rgba(0,0,0,.25))}
+  .book .noimg{color:var(--sub);font-size:14px;text-align:center}
+  .card h3{font-size:20px;margin-top:10px}
+  .card .desc{font-size:13px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .author{font-size:18px;margin-top:2px}
+  .meta{display:flex;align-items:center;gap:8px;margin-top:6px}
+  /* 읽음 표시 동그라미 (누르면 바뀜) */
+  .dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--point2);display:inline-block}
+  .dot.on{background:var(--point2)}
+  .badge{font-size:12px;padding:1px 8px;border-radius:20px;border:1px solid var(--line)}
+  .badge.own{background:var(--point);color:#fff;border-color:var(--point)}
+  .empty{color:var(--sub);padding:40px;text-align:center;grid-column:1/-1}
+
+  /* ===== 검색 ===== */
+  .searchbox{width:100%;padding:16px 20px;font-size:17px;border:2px solid var(--line);border-radius:40px;background:var(--paper);margin-bottom:20px}
+  .searchbox:focus{outline:none;border-color:var(--point2)}
+  .filters{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin-bottom:30px}
+  .frow{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:6px 0}
+  .frow b{width:80px;color:var(--point)}
+  .frow label{cursor:pointer;font-size:15px}
+
+  /* ===== 책 정보 ===== */
+  .detail{display:grid;grid-template-columns:320px 1fr;gap:50px;background:var(--paper);padding:40px;border-radius:16px;border:1px solid var(--line)}
+  .detail .book{aspect-ratio:3/4}
+  .detail h2{font-size:32px;margin:8px 0 10px}
+  .detail .ddesc{color:#5a5047;margin-bottom:22px}
+  .info{display:grid;grid-template-columns:90px 1fr;gap:10px;margin-bottom:26px}
+  .info dt{color:var(--sub)}
+  .tag{display:inline-block;background:#f1e7d8;border:none;border-radius:20px;padding:3px 12px;margin:0 6px 6px 0;font-size:14px}
+  .tag:hover{background:var(--point2);color:#fff}
+  .btn{padding:12px 24px;border-radius:30px;border:2px solid var(--point);background:var(--point);color:#fff;font-size:15px;margin-right:8px;margin-bottom:8px}
+  .btn.line{background:none;color:var(--point)}
+  .btn.danger{border-color:#b54a3a;background:none;color:#b54a3a}
+  .store-ico{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--sub);font-size:14px;vertical-align:middle;margin:0 4px 8px 0}
+  .store-ico:hover{color:var(--point);border-color:var(--point2)}
+
+  /* ===== 자료 추가 입력 ===== */
+  form{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:34px;max-width:800px}
+  .field{margin-bottom:18px}
+  .field>label{display:block;font-weight:700;margin-bottom:6px}
+  .field input[type=text],.field input[type=url]{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:8px;font-size:15px}
+  .opts{display:flex;flex-wrap:wrap;gap:6px 18px}
+  .hint{font-size:13px;color:var(--sub)}
+
+  /* ===== 여러 권 한번에 추가 ===== */
+  .bulk{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:34px;max-width:800px;margin-top:30px}
+  .bulk h3{font-size:22px;margin-bottom:6px}
+  .bulk textarea{width:100%;min-height:180px;padding:12px;border:1px solid var(--line);border-radius:8px;
+    font-size:14px;margin:12px 0;font-family:inherit}
+  /* 미리보기 표 */
+  .ptable{width:100%;border-collapse:collapse;font-size:14px;margin:16px 0}
+  .ptable th,.ptable td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+  .ptable th{color:var(--point)}
+  .ptable tr.dup{color:var(--sub);text-decoration:line-through}   /* 이미 등록된 책 */
+
+    /* ===== 뒤로가기 버튼, 필터 탭 ===== */
+  .back{background:none;border:1px solid var(--line);border-radius:20px;padding:6px 14px;margin-right:14px;color:var(--point);font-size:14px}
+  .ftabs{display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:10px}
+  .ftabs button{background:none;border:1px solid var(--line);border-radius:20px;padding:6px 16px;font-size:15px;color:var(--point)}
+  .ftabs button.on{background:#264e40;color:#fff;border-color:#264e40}
+  .frow{padding:6px 0 0}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#f4f5f0;gap:2px}
+  .seg button{border:none;background:none;padding:6px 16px;border-radius:999px;font-size:14px;color:var(--point);cursor:pointer;transition:background .15s,color .15s}
+  .seg button:hover:not(.on){background:#e9ece4}
+  .seg button.on{background:#264e40;color:#fff}
+  .seg button:focus-visible{outline:2px solid var(--point2);outline-offset:2px}
+  .frow-topics{display:flex;align-items:center;gap:12px 16px;flex-wrap:nowrap}
+  .seg-sm{flex-shrink:0}
+  .seg-sm button{padding:4px 12px;font-size:13px}
+  .reset-ico{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--sub);cursor:pointer;flex-shrink:0;margin-left:auto;transition:color .15s,border-color .15s,background .15s}
+  .reset-ico:hover{color:var(--point);border-color:var(--point2);background:#f4f5f0}
+  .reset-ico:focus-visible{outline:2px solid var(--point2);outline-offset:2px}
+  .topics-list{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;flex:1;min-width:0}
+
+  /* 작가 + 읽음/소장 한 줄, 표지 오른쪽 끝에 맞춤 */
+  .card .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+  .card .row .author{margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .meta{display:flex;align-items:center;gap:6px;margin:0;flex-shrink:0}
+  .card .own{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--sub)}
+  .card .own.on{background:#e5e9df;color:#264e40;border-color:#d1d5cc}
+
+  /* 책 검색 화면에서는 한 줄 설명 숨기기 */
+  #search .card .desc{display:none}
+
+  /* ===== 도서 자동 검색 ===== */
+  .auto-search{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px 34px;max-width:800px;margin-bottom:24px}
+  .auto-search h3{font-size:20px;margin-bottom:4px;color:var(--point)}
+  .as-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+  .as-row select{padding:11px 14px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:var(--paper);color:var(--ink)}
+  .as-row input[type=text]{flex:1;min-width:200px;padding:11px 14px;border:1px solid var(--line);border-radius:8px;font-size:15px}
+  .as-row .btn{margin:0}
+  .as-status{font-size:14px;margin-top:10px;color:var(--sub)}
+  .as-status.err{color:#b54a3a}
+  .as-results{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+  .as-item{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;transition:border-color .15s,background .15s}
+  .as-item:hover{border-color:var(--point2);background:#fafbf8}
+  .as-thumb{width:56px;height:76px;object-fit:contain;background:#e5e9df;border-radius:4px;flex-shrink:0}
+  .as-info{flex:1;min-width:0}
+  .as-info strong{display:block;font-size:16px;color:var(--ink)}
+  .as-info .as-meta{font-size:13px;color:var(--sub);margin-top:2px}
+  .as-src{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);color:var(--point);margin:6px 4px 0 0;background:#f4f7f2}
+  .as-attr{font-size:12px;color:var(--sub);margin-top:10px}
+
+  /* ===== 휴대폰 화면 ===== */
+  @media(max-width:760px){
+    header{padding:14px 16px;flex-direction:column;gap:8px} nav button{margin:0 10px}
+    .detail{grid-template-columns:1fr;padding:22px}
+    #homeGrid{width:auto;margin-left:0;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+    #search .grid{width:auto;margin-left:0;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+    .auto-search{padding:20px}
+  }
+  
+</style>
+</head>
+<body>
+
+<!-- ===== 상단 메뉴 ===== -->
+<header>
+  <div style="display:flex;align-items:center">
+    <button id="backBtn" class="back" onclick="history.back()">← 뒤로</button>
+    <div class="logo" onclick="go('home')">📖 책 사이의 길</div>
+  </div>
+  <nav>
+    <button data-v="home" onclick="go('home')">홈</button>
+    <button data-v="search" onclick="go('search')">책검색하기</button>
+    <button data-v="add" onclick="openAdd()">자료 추가하기</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ===== 1. 홈 ===== -->
+  <section id="home" class="view">
+    <div class="hero">
+      <div class="eyebrow">school library · reading map</div>
+      <h1>한 권에서 시작해 <span class="next">다음 이야기로.</span></h1>
+      <p>등록된 표지를 펼쳐 보세요. 작가, 출판사, 키워드를 따라 또 다른 책으로 이어집니다.</p>
+    </div>
+    <div class="section-title"><span class="eyebrow">01 / open a book</span></div>
+    <h2 style="font-size:28px">책장을 넘겨볼까요?</h2>
+    <p class="section-desc">본문이나 미리보기가 등록된 책의 표지를 눌러 책 정보를 확인하세요.</p>
+    <div class="grid" id="homeGrid"></div>
+  </section>
+
+  <!-- ===== 2. 책 검색하기 ===== -->
+  <section id="search" class="view">
+    <div class="eyebrow">Find your next book</div>
+    <h2 style="font-size:32px;margin:6px 0">책 검색하기</h2>
+    <p class="section-desc">등록된 책을 제목, 작가, 출판사 또는 키워드로 찾아보세요. 표지를 누르면 책 정보가 열립니다.</p>
+    <input class="searchbox" id="q" placeholder="🔍 제목, 작가, 출판사, 키워드 입력" oninput="renderSearch()">
+    <div class="filters" id="filters"></div>
+    <div class="grid" id="searchGrid"></div>
+  </section>
+
+  <!-- ===== 3. 책 정보 ===== -->
+  <section id="detail" class="view"></section>
+
+  <!-- ===== 같은 항목 모아보기 ===== -->
+  <section id="collect" class="view">
+    <div class="eyebrow">reading path</div>
+    <h2 id="collectTitle" style="font-size:30px;margin:6px 0 26px"></h2>
+    <div class="grid" id="collectGrid"></div>
+  </section>
+
+  <!-- ===== 4. 자료 추가하기 / 편집 ===== -->
+  <section id="add" class="view">
+    <div class="eyebrow">add a book</div>
+    <h2 id="formTitle" style="font-size:32px;margin:6px 0 24px">새책 추가하기</h2>
+    <!-- ===== 도서 정보 자동 검색 (Google Apps Script 무료 중계 연동) ===== -->
+    <div class="auto-search" id="autoSearchBox">
+      <h3>🔎 도서 정보 자동 검색</h3>
+      <p class="hint">ISBN(우선) 또는 책 제목으로 국립중앙도서관·YES24 도서 정보를 찾아 아래 폼에 자동으로 채웁니다. 검색에 실패해도 직접 입력할 수 있어요.</p>
+      <div class="as-row">
+        <select id="as_mode" aria-label="검색 방식">
+          <option value="isbn" selected>ISBN 검색</option>
+          <option value="title">제목 검색</option>
+        </select>
+        <input type="text" id="as_query" placeholder="예: 9788936434120 또는 책 제목" onkeydown="if(event.key==='Enter'){event.preventDefault();runAutoSearch();}">
+        <button class="btn" type="button" id="as_btn" onclick="runAutoSearch()">검색</button>
+      </div>
+      <div class="as-status" id="as_status"></div>
+      <div class="as-results" id="as_results"></div>
+      <div class="as-attr">도서 정보 제공: 국립중앙도서관 Open API · YES24 Open API</div>
+    </div>
+    <form id="bookForm" onsubmit="saveBook(event)">
+      <div class="field"><label>ISBN</label><input type="text" id="f_isbn" placeholder="예: 9788936434120 (선택 입력)">
+        <div class="hint">하이픈(-) 없이 10자리 또는 13자리 숫자로 저장됩니다.</div></div>
+      <div class="field"><label>책 제목 *</label><input type="text" id="f_title" required></div>
+      <div class="field"><label>책 소개 한 줄</label><input type="text" id="f_desc"></div>
+      <div class="field"><label>작가</label><input type="text" id="f_author"></div>
+      <div class="field"><label>출판사</label><input type="text" id="f_pub"></div>
+      <div class="field"><label>소장 여부</label><div class="opts">
+        <label><input type="radio" name="owned" value="미소장" checked> 미소장</label>
+        <label><input type="radio" name="owned" value="소장"> 소장</label></div></div>
+      <div class="field"><label>독서 여부</label><div class="opts">
+        <label><input type="radio" name="read" value="0" checked> 읽지 않음</label>
+        <label><input type="radio" name="read" value="1"> 읽음</label></div></div>
+      <div class="field"><label>문학 구분 (하나 선택)</label><div class="opts" id="o_genre"></div></div>
+      <div class="field"><label>국가 구분 (하나 선택)</label><div class="opts" id="o_country"></div></div>
+      <div class="field"><label>주제 분류 (여러 개 선택 가능)</label><div class="opts" id="o_topic"></div></div>
+      <div class="field"><label>키워드</label><input type="text" id="f_kw" placeholder="예: 우정, 성장, 가족">
+        <div class="hint">쉼표(,)로 구분해 입력하세요.</div></div>
+      <div class="field"><label>표지 이미지 URL</label><input type="url" id="f_cover" placeholder="온라인 서점 표지 이미지 주소"></div>
+      <div class="field"><label>온라인 서점 도서 페이지 URL</label><input type="url" id="f_store" placeholder="자동 검색 시 YES24 상품 페이지 주소가 입력됩니다">
+        <div class="hint">홈 화면의 '미리보기 등록 도서' 조건과는 별도로 저장됩니다.</div></div>
+      <div class="field"><label>온라인 서점 미리보기 URL</label><input type="url" id="f_preview" placeholder="자동 검색 시 YES24 미리보기 뷰어 주소가 입력됩니다">
+        <div class="hint">YES24 상품 번호를 이용해 미리보기 주소(Product/Viewer/Preview/번호)를 자동 입력하며, 직접 수정할 수 있습니다.</div></div>
+      <div class="field"><label>본문 PDF 파일</label><input type="file" id="f_pdf" accept="application/pdf">
+        <div class="hint" id="pdfHint"></div></div>
+      <button class="btn" type="submit" id="submitBtn">추가하기</button>
+      <button class="btn line" type="button" id="cancelBtn" style="display:none" onclick="openBook(editingId)">취소</button>
+    </form>
+    <!-- ===== 여러 권 한번에 추가 ===== -->
+    <div class="bulk" id="bulkBox">
+      <h3>📚 여러 권 한번에 추가하기</h3>
+      <p class="hint">엑셀 표를 복사해 아래에 붙여넣거나 CSV 파일을 불러오세요. 열 순서: 제목, 소개, 작가, 출판사, 소장 여부, 독서 여부, 문학 구분, 국가 구분, 주제 분류, 키워드, 표지 URL, 미리보기 URL, ISBN (기존 12열 양식도 호환됩니다)</p>
+      <p class="hint">주제 분류와 키워드가 여러 개면 / 로 구분하세요. (예: 우정/성장)</p>
+      <br>
+      <button class="btn line" type="button" onclick="downloadTemplate()">📥 입력 양식(CSV) 받기</button>
+      <input type="file" id="bulkFile" accept=".csv,.txt" onchange="loadBulkFile(this)">
+      <textarea id="bulkText" placeholder="여기에 엑셀 표를 붙여넣으세요 (Ctrl+V)"></textarea>
+      <button class="btn" type="button" onclick="previewBulk()">👀 미리보기</button>
+      <div id="bulkPreview"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ===== 분류 항목 ===== */
+const GENRES=['아동문학','청소년문학'];
+const COUNTRIES=['국내문학','해외문학'];
+const TOPICS=['일상','판타지·모험','추리·미스터리','역사','스포츠','로맨스','사회','동물','SF'];
+
+/* ===== 책 정보 저장소 (Firestore + local cache) ===== */
+const KEY='bookpath_books';
+let books=JSON.parse(localStorage.getItem(KEY)||'[]');
+const saveAll=()=>localStorage.setItem(KEY,JSON.stringify(books));
+let editingId=null;
+
+// Firestore에서 처음 데이터를 받은 뒤 목록을 교체하는 함수
+window.replaceBooksFromFirestore = function(items){
+  books = items;
+  saveAll();
+  const current = document.querySelector('.view.show')?.id;
+  if(current === 'home') renderHome();
+  if(current === 'search') renderSearch();
+  if(current === 'collect' && lastCollect) refreshCollect();
+  if(current === 'detail' && editingId) openBook(editingId);
+};
+
+/* ===== PDF 저장소 (IndexedDB: 큰 파일도 브라우저에 보관) ===== */
+function db(){return new Promise((res,rej)=>{const r=indexedDB.open('bookpathDB',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('pdfs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function putPdf(id,file){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('pdfs','readwrite');
+  t.objectStore('pdfs').put(file,id);t.oncomplete=res;t.onerror=()=>rej(t.error);});}
+async function getPdf(id){const d=await db();return new Promise(res=>{const r=d.transaction('pdfs').objectStore('pdfs').get(id);
+  r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);});}
+async function delPdf(id){const d=await db();d.transaction('pdfs','readwrite').objectStore('pdfs').delete(id);}
+
+/* ===== 공통 도구 ===== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>{try{const p=new URL(String(u||'').trim());return(p.protocol==='https:'||p.protocol==='http:')?p.toString():'';}catch{return'';}};
+const cleanIsbn=s=>String(s||'').toUpperCase().replace(/[^0-9X]/g,'');
+const find=id=>books.find(b=>b.id===id);
+
+/* 화면 전환 + 방문 기록 남기기 */
+function go(v,fromHistory){
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('show',s.id===v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.v===v));
+  if(v==='home')renderHome(); if(v==='search')renderSearch();
+  window.scrollTo(0,0);
+  if(!fromHistory){
+    const depth=history.state?history.state.depth+1:0;   // 처음 들어온 화면은 0
+    if(history.state) history.pushState({v,depth},'','#'+v);   // 기록 추가
+    else history.replaceState({v,depth},'','#'+v);            // 첫 화면은 기록만 표시
+  }
+  $('backBtn').style.visibility=history.state&&history.state.depth>0?'visible':'hidden';
+}
+/* 브라우저 뒤로가기·앞으로가기를 누르면 사이트 안에서 이전 화면으로 이동 */
+window.addEventListener('popstate',e=>go(e.state?e.state.v:'home',true));
+
+/* 책 모양 표지 HTML (YES24 /XL 실패 시 /L로 1회 폴백, 이후 깨지면 제목 표시) */
+function onCoverErr(img){
+  const src=img.getAttribute('src')||'';
+  if(!img.dataset.xlFallback&&/^https:\/\/image\.yes24\.com\/goods\/\d+\/XL$/i.test(src)){
+    img.dataset.xlFallback='1';
+    img.src=src.replace(/\/XL$/i,'/L');
+    return;
+  }
+  const t=img.getAttribute('alt')||'';
+  const div=document.createElement('div');
+  div.className='noimg';
+  div.textContent=t;
+  img.replaceWith(div);
+}
+function cover(b){
+  return `<div class="book">${safeUrl(b.cover)
+    ?`<img src="${esc(safeUrl(b.cover))}" alt="${esc(b.title)}" onerror="onCoverErr(this)">`
+    :`<div class="noimg">${esc(b.title)}<br>(표지 없음)</div>`}</div>`;
+}
+
+/* 책 카드 하나: 표지 → 제목 → 설명 → [작가 ········ ● 소장] */
+function card(b){
+  return `<div class="card" onclick="openBook('${b.id}')">
+    ${cover(b)}
+    <h3>${esc(b.title)}</h3>
+    <p class="desc">${esc(b.desc)}</p>
+    <div class="row">
+      <span class="author">${esc(b.author)}</span>          <!-- 왼쪽: 작가 -->
+      <span class="meta">                                  <!-- 오른쪽 끝: 읽음 · 소장 -->
+        <span class="dot ${b.read?'on':''}" title="${b.read?'읽음':'읽지 않음'} (눌러서 변경)"
+          onclick="event.stopPropagation();toggleRead('${b.id}')"></span>
+        <span class="own ${b.owned==='소장'?'on':''}">${b.owned}</span>
+      </span>
+    </div>
+  </div>`;
+}
+const fill=(el,list,msg)=>$(el).innerHTML=list.length?list.map(card).join(''):`<div class="empty">${msg}</div>`;
+
+/* 읽음 표시 바꾸기 */
+async function toggleRead(id){const b=find(id);if(!b)return;b.read=!b.read;saveAll();
+  try{await window.cloudSaveBook(b);}catch(e){console.error(e);alert('읽음 상태를 클라우드에 저장하지 못했어요.');}
+  const cur=document.querySelector('.view.show').id;
+  if(cur==='detail')openBook(id);else if(cur==='collect')$('collectGrid').querySelectorAll('.dot').length&&refreshCollect();else go(cur);}
+
+/* ===== 1. 홈: 미리보기나 PDF가 있는 책만 ===== */
+function renderHome(){fill('homeGrid',books.filter(b=>b.preview||b.hasPdf),
+  '아직 본문이나 미리보기가 등록된 책이 없어요. [자료 추가하기]에서 책을 등록해 보세요.');}
+
+/* ===== 2. 검색 ===== */
+let fTab='genre';   // 지금 열려 있는 큰 분류
+let fGenre='';      // '' = 전체, '아동문학', '청소년문학'
+let fCountry='';    // '' = 전체, '국내문학', '해외문학'
+let fTopicMode='or'; // 'or' = 하나라도 포함(기본), 'and' = 모두 포함
+function buildFilters(){
+  const tabs=[['문학구분','genre'],['국가구분','country'],['주제분류','topics']];
+  const segRow=(group,list,current)=>`<div class="frow" data-g="${group}">`+
+    `<div class="seg" role="radiogroup" aria-label="${group==='genre'?'문학 구분':'국가 구분'}">`+
+    [['전체',''],...list.map(v=>[v,v])].map(([label,val])=>
+      `<button type="button" role="radio" aria-checked="${current===val?'true':'false'}" class="${current===val?'on':''}" data-val="${esc(val)}" onclick="setSegFilter('${group}','${esc(val)}')">${esc(label)}</button>`
+    ).join('')+
+    `</div></div>`;
+  $('filters').innerHTML=
+    `<div class="ftabs">${tabs.map(([n,k])=>
+      `<button type="button" data-t="${k}" onclick="setFTab('${k}')">${n}<span class="cnt"></span></button>`).join('')}</div>`+
+    segRow('genre',GENRES,fGenre)+
+    segRow('country',COUNTRIES,fCountry)+
+    `<div class="frow frow-topics" data-g="topics">`+
+      `<div class="seg seg-sm" role="radiogroup" aria-label="주제 검색 방식">`+
+        `<button type="button" role="radio" aria-checked="${fTopicMode==='or'?'true':'false'}" class="${fTopicMode==='or'?'on':''}" data-val="or" onclick="setTopicMode('or')">OR</button>`+
+        `<button type="button" role="radio" aria-checked="${fTopicMode==='and'?'true':'false'}" class="${fTopicMode==='and'?'on':''}" data-val="and" onclick="setTopicMode('and')">AND</button>`+
+      `</div>`+
+      `<div class="topics-list">${TOPICS.map(v=>
+        `<label><input type="checkbox" data-k="topics" value="${v}" onchange="renderSearch();setFTab(fTab)"> ${v}</label>`).join('')}</div>`+
+      `<button type="button" class="reset-ico" title="주제 선택 초기화" aria-label="주제 선택 초기화" onclick="resetTopics()">`+
+        `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">`+
+          `<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>`+
+        `</svg>`+
+      `</button>`+
+    `</div>`;
+  setFTab(fTab);
+}
+function setSegFilter(group,val){
+  if(group==='genre')fGenre=val;
+  else if(group==='country')fCountry=val;
+  document.querySelectorAll(`#filters .frow[data-g="${group}"] .seg button`).forEach(btn=>{
+    const on=btn.dataset.val===val;
+    btn.classList.toggle('on',on);
+    btn.setAttribute('aria-checked',on?'true':'false');
+  });
+  setFTab(fTab);
+  renderSearch();
+}
+function setTopicMode(mode){
+  fTopicMode=mode==='and'?'and':'or';
+  document.querySelectorAll('#filters .frow[data-g="topics"] .seg button').forEach(btn=>{
+    const on=btn.dataset.val===fTopicMode;
+    btn.classList.toggle('on',on);
+    btn.setAttribute('aria-checked',on?'true':'false');
+  });
+  renderSearch();
+}
+function resetTopics(){
+  document.querySelectorAll('#filters input[data-k=topics]').forEach(i=>i.checked=false);
+  setFTab(fTab);
+  renderSearch();
+}
+/* 탭 바꾸기 + 선택 개수 표시 */
+function setFTab(k){
+  fTab=k;
+  document.querySelectorAll('.ftabs button').forEach(b=>{
+    const t=b.dataset.t;
+    const n=t==='genre'?(fGenre?1:0):t==='country'?(fCountry?1:0):document.querySelectorAll('#filters input[data-k=topics]:checked').length;
+    b.classList.toggle('on',t===k);
+    b.querySelector('.cnt').textContent=n?` (${n})`:'';
+  });
+  document.querySelectorAll('#filters .frow').forEach(r=>r.style.display=r.dataset.g===k?'flex':'none');
+}
+function renderSearch(){
+  const q=$('q').value.trim().toLowerCase();
+  const t=[...document.querySelectorAll('#filters input[data-k=topics]:checked')].map(i=>i.value);
+  const list=books.filter(b=>{
+    const text=[b.title,b.author,b.publisher,b.isbn||'',...(b.keywords||[])].join(' ').toLowerCase();
+    const topicMatch=!t.length||(fTopicMode==='and'
+      ?t.every(x=>(b.topics||[]).includes(x))
+      :t.some(x=>(b.topics||[]).includes(x)));
+    return (!q||text.includes(q))
+      &&(!fGenre||b.genre===fGenre)
+      &&(!fCountry||b.country===fCountry)
+      &&topicMatch;
+  });
+  fill('searchGrid',list,'조건에 맞는 책이 없어요.');
+}
+
+/* ===== 3. 책 정보 ===== */
+function openBook(id){
+  const b=find(id); if(!b)return go('home');
+  const tag=(field,v)=>v?`<button class="tag" onclick="collect('${field}','${esc(v).replace(/'/g,"\\'")}')">${esc(v)}</button>`:'-';
+  const previewUrl=safeUrl(b.preview);
+  const storeUrl=safeUrl(b.storeUrl);
+  const isYes24=(()=>{try{const h=new URL(storeUrl).hostname.toLowerCase();return h==='yes24.com'||h.endsWith('.yes24.com');}catch{return false;}})();
+  $('detail').innerHTML=`<div class="eyebrow" style="margin-bottom:14px">open book / 책 정보</div>
+  <div class="detail">
+    <div>${cover(b)}</div>
+    <div>
+      <h2>${esc(b.title)}</h2>
+      <p class="ddesc">${esc(b.desc)}</p>
+      <dl class="info">
+        ${b.isbn?`<dt>ISBN</dt><dd>${esc(b.isbn)}</dd>`:''}
+        <dt>작가</dt><dd>${tag('author',b.author)}</dd>
+        <dt>출판사</dt><dd>${tag('publisher',b.publisher)}</dd>
+        <dt>문학구분</dt><dd>${tag('genre',b.genre)}</dd>
+        <dt>국가구분</dt><dd>${tag('country',b.country)}</dd>
+        <dt>주제분류</dt><dd>${(b.topics||[]).length?b.topics.map(v=>tag('topics',v)).join(''):'-'}</dd>
+        <dt>키워드</dt><dd>${(b.keywords||[]).length?b.keywords.map(v=>tag('keywords','#'+v).replace(`'#${esc(v)}'`,`'${esc(v)}'`)).join(''):'-'}</dd>
+        <dt>상태</dt><dd><span class="dot ${b.read?'on':''}" style="vertical-align:middle;cursor:pointer" onclick="toggleRead('${b.id}')"></span>
+          ${b.read?'읽음':'읽지 않음'} · ${esc(b.owned)}</dd>
+      </dl>
+      ${b.hasPdf?`<button class="btn" onclick="viewPdf('${b.id}')">📄 본문보기 (PDF)</button>`:''}
+      ${previewUrl?`<button class="btn ${b.hasPdf?'line':''}" onclick="openExt('${esc(b.id)}','preview')">🔗 ${b.hasPdf?'미리보기':'본문보기 (미리보기)'}</button>`:''}
+      ${storeUrl?`<button class="store-ico" title="${isYes24?'YES24 도서 페이지 열기':'온라인 서점 페이지 열기'}" aria-label="${isYes24?'YES24 도서 페이지 열기':'온라인 서점 페이지 열기'}" onclick="openExt('${esc(b.id)}','storeUrl')">↗</button>`:''}
+      ${!b.hasPdf&&!previewUrl&&!storeUrl?'<p class="hint" style="margin-bottom:10px">등록된 본문이나 미리보기가 없습니다.</p>':''}
+      ${isYes24?'<p class="hint" style="margin-bottom:10px">도서 정보 일부 제공: YES24</p>':''}
+      <br><button class="btn line" onclick="openEdit('${b.id}')">✏️ 책 정보 편집</button>
+      <button class="btn danger" onclick="removeBook('${b.id}')">삭제</button>
+    </div></div>`;
+  go('detail');
+}
+function openExt(id,field){
+  const b=find(id);
+  const url=b?safeUrl(b[field]):'';
+  if(!url)return;
+  window.open(url,'_blank','noopener,noreferrer');
+}
+
+/* 저장한 PDF를 새 탭에서 열기 */
+async function viewPdf(id){
+  const f=await getPdf(id);
+  if(!f)return alert('PDF 파일을 찾을 수 없어요. 편집에서 다시 등록해 주세요.');
+  window.open(URL.createObjectURL(f),'_blank');
+}
+
+/* 같은 작가/출판사/분류/키워드 책 모아보기 */
+let lastCollect=null;
+function collect(field,value){
+  lastCollect=[field,value];
+  const names={author:'작가',publisher:'출판사',genre:'문학구분',country:'국가구분',topics:'주제분류',keywords:'키워드'};
+  $('collectTitle').textContent=`${names[field]} · "${value}" 의 책들`;
+  go('collect'); refreshCollect();
+}
+function refreshCollect(){const [f,v]=lastCollect;
+  fill('collectGrid',books.filter(b=>Array.isArray(b[f])?b[f].includes(v):b[f]===v),'해당하는 책이 없어요.');}
+
+/* ===== 4. 자료 추가 / 편집 ===== */
+function buildFormOpts(){
+  const opt=(el,type,name,list)=>$(el).innerHTML=list.map(v=>
+    `<label><input type="${type}" name="${name}" value="${v}"> ${v}</label>`).join('');
+  opt('o_genre','radio','genre',GENRES); opt('o_country','radio','country',COUNTRIES); opt('o_topic','checkbox','topic',TOPICS);
+}
+/* ===== 도서 정보 자동 검색 (국립중앙도서관 + YES24 via Google Apps Script) ===== */
+let autoSearchResults=[];
+let autoSearchLastAt=0;
+const AUTO_SEARCH_COOLDOWN_MS=1500;
+function resetAutoSearch(){
+  autoSearchResults=[];
+  $('as_query').value='';
+  $('as_status').textContent='';
+  $('as_status').className='as-status';
+  $('as_results').innerHTML='';
+  $('as_btn').disabled=false;
+  $('as_btn').textContent='검색';
+}
+async function runAutoSearch(){
+  const mode=$('as_mode').value;
+  const query=$('as_query').value.trim();
+  const status=$('as_status');
+  const results=$('as_results');
+  if(!query){status.className='as-status err';status.textContent=mode==='isbn'?'ISBN 번호를 입력해 주세요.':'책 제목을 입력해 주세요.';return;}
+  if(mode==='isbn'&&cleanIsbn(query).length<8){status.className='as-status err';status.textContent='올바른 ISBN(10자리 또는 13자리)을 입력해 주세요.';return;}
+  const now=Date.now();
+  if(now-autoSearchLastAt<AUTO_SEARCH_COOLDOWN_MS){status.className='as-status';status.textContent='잠시 후 다시 검색해 주세요.';return;}
+  if(typeof window.searchBooksViaGas!=='function'){status.className='as-status err';status.textContent='자동 검색 모듈이 아직 준비되지 않았습니다. 직접 입력해 주세요.';return;}
+  autoSearchLastAt=now;
+  $('as_btn').disabled=true; $('as_btn').textContent='검색 중...';
+  status.className='as-status'; status.textContent='국립중앙도서관과 YES24에서 도서 정보를 찾는 중입니다...';
+  results.innerHTML='';
+  try{
+    const res=await window.searchBooksViaGas({mode,query});
+    const items=Array.isArray(res?.items)?res.items:[];
+    const warnings=Array.isArray(res?.warnings)?res.warnings:[];
+    autoSearchResults=items;
+    if(!items.length){
+      status.className='as-status';
+      status.textContent=(warnings.length?warnings.join(' ')+' ':'')+'검색 결과가 없습니다. 검색어를 바꾸거나 아래에 직접 입력해 주세요.';
+      return;
+    }
+    const cacheNote=res?.cached?' · 캐시 결과':'';
+    status.textContent=`${items.length}건을 찾았습니다${cacheNote}. 도서를 선택하면 아래 입력란이 자동으로 채워집니다.`+(warnings.length?` (${warnings.join(' ')})`:'');
+    results.innerHTML=items.map((item,i)=>{
+      const coverUrl=safeUrl(item.cover);
+      return `<div class="as-item" onclick="applyAutoBook(${i})">
+        ${coverUrl?`<img class="as-thumb" src="${esc(coverUrl)}" alt="${esc(item.title)}" onerror="this.style.display='none'">`:`<div class="as-thumb"></div>`}
+        <div class="as-info">
+          <strong>${esc(item.title||'(제목 없음)')}</strong>
+          <div class="as-meta">${esc([cleanAuthorNames(item.author),item.publisher,item.isbn?`ISBN ${item.isbn}`:''].filter(Boolean).join(' · '))}</div>
+          <div>${(item.sources||[]).map(s=>`<span class="as-src">${esc(s)}</span>`).join('')}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }catch(err){
+    console.error('Auto search error:',err);
+    status.className='as-status err';
+    status.textContent=err?.message||'도서 자동 검색에 실패했습니다. 잠시 후 다시 시도하거나 아래에 직접 입력해 주세요.';
+  }finally{
+    $('as_btn').disabled=false; $('as_btn').textContent='검색';
+  }
+}
+/* 작가명 정리: 역할 표기 제거, 복수 작가 구분, 번역자 제외 */
+function cleanAuthorNames(raw){
+  let s=String(raw??'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+  if(!s)return'';
+  s=s.replace(/글\s*[·ㆍ\/,&]\s*그림/g,'글·그림');
+  s=s.replace(/(\(\s*(?:글·그림|글그림|지은이|지음|저자|공저|저|글|그림|일러스트레이터|일러스트|작가|원작자|원작|엮은이|엮음|편저|편자|감수|기획|각색|만화|구성|사진|옮긴이|옮김|역자|번역자|번역가|번역|역)\s*\))\s+(?=[^\s;,|])/g,'$1; ');
+  s=s.replace(/\s+(?=(?:글·그림|글그림|지은이|저자|엮은이|원작자|원작|편저|편자|감수|기획|옮긴이|역자|번역자|번역가|번역|일러스트레이터|일러스트|글|그림|역)\s*[:：])/g,'; ');
+  const transPrefixRe=/^(?:우리말로?\s*옮김|옮긴이|옮김|역자|번역자|번역가|번역|역|translated\s+by|trans\.?)\s*(?:[:：]\s*|\s+)/i;
+  const transSuffixRe=/(?:\(\s*(?:우리말로?\s*옮김|옮긴이|옮김|역자|번역자|번역가|번역|역)\s*\)|\s+(?:우리말로?\s*옮김|옮긴이|옮김|역자|번역자|번역가|번역|역))\s*$/i;
+  const authorPrefixRe=/^(?:글·그림|글그림|지은이|지음|저자|공저|저|글|그림|일러스트레이터|일러스트|작가|원작자|원작|엮은이|엮음|편저|편자|감수|기획|각색|만화|구성|사진)\s*(?:[:：]\s*|\s+)/i;
+  const authorSuffixRe=/(?:\(\s*(?:글·그림|글그림|지은이|지음|저자|공저|저|글|그림|일러스트레이터|일러스트|작가|원작자|원작|엮은이|엮음|편저|편자|감수|기획|각색|만화|구성|사진)\s*\)|\s+(?:글·그림|글그림|지은이|지음|저자|공저|저|글|그림|일러스트레이터|일러스트|작가|원작자|원작|엮은이|엮음|편저|편자|감수|기획|각색|만화|구성|사진))\s*$/i;
+  const pureRoleRe=/^(?:글·그림|글그림|지은이|지음|저자|공저|저|글|그림|일러스트레이터|일러스트|작가|원작자|원작|엮은이|엮음|편저|편자|감수|기획|각색|만화|구성|사진|옮긴이|옮김|역자|번역자|번역가|번역|역|외|등)$/i;
+  const authorRoleAnyRe=/(?:글·그림|글그림|지은이|지음|저자|공저|일러스트레이터|일러스트|원작자|원작|엮은이|엮음|편저|편자|감수|기획|각색|만화|구성|사진|\(\s*(?:저|글|그림)\s*\)|(?:저|글|그림)\s*[:：]|\s+(?:저|글|그림)(?:\s*[,/]|$))/i;
+  const names=[],seen=new Set();
+  for(const rawGrp of s.split(/[;|]+/)){
+    let grp=rawGrp.trim();
+    if(!grp)continue;
+    let grpIsTrans=false;
+    if(transPrefixRe.test(grp)&&!authorRoleAnyRe.test(grp))grpIsTrans=true;
+    else if(transSuffixRe.test(grp)){
+      const without=grp.replace(transSuffixRe,'').trim();
+      if(!authorRoleAnyRe.test(without))grpIsTrans=true;
+    }
+    if(grpIsTrans)continue;
+    while(authorPrefixRe.test(grp))grp=grp.replace(authorPrefixRe,'').trim();
+    while(authorSuffixRe.test(grp))grp=grp.replace(authorSuffixRe,'').trim();
+    let activeTrans=false;
+    for(const rawPart of grp.split(/[,/]+/)){
+      let part=rawPart.trim();
+      if(!part)continue;
+      if(transPrefixRe.test(part)){activeTrans=true;continue;}
+      if(authorPrefixRe.test(part)){
+        activeTrans=false;
+        while(authorPrefixRe.test(part))part=part.replace(authorPrefixRe,'').trim();
+      }else if(transSuffixRe.test(part)){continue;}
+      else if(activeTrans){
+        if(authorSuffixRe.test(part))activeTrans=false;
+        else continue;
+      }
+      while(authorSuffixRe.test(part))part=part.replace(authorSuffixRe,'').trim();
+      part=part
+        .replace(/\(\s*(?:글·그림|글그림|지은이|지음|저자|공저|저|글|그림|일러스트레이터|일러스트|작가|원작자|원작|엮은이|엮음|편저|편자|감수|기획|각색|만화|구성|사진)\s*\)/g,'')
+        .replace(/\s+(?:외|등)$/g,'')
+        .replace(/^[:：,·ㆍ/\-()\s]+|[:：,·ㆍ/\-()\s]+$/g,'')
+        .replace(/\s+/g,' ')
+        .trim();
+      if(!part||pureRoleRe.test(part))continue;
+      part=part.replace(/^(.+?)\s*\(\1\)$/i,'$1').trim();
+      const key=part.toLowerCase().replace(/\s+/g,'');
+      if(seen.has(key))continue;
+      seen.add(key);
+      names.push(part);
+    }
+  }
+  return names.join(', ');
+}
+/* 문학 구분(아동·청소년) 및 주제 분류에 선택된 단어(및 하위 토큰)와 중복되는 키워드 제거 */
+function excludeTopicKeywords(keywords,topics){
+  const excluded=new Set(['아동','청소년','아동문학','청소년문학']);
+  (topics||[]).forEach(tp=>{
+    excluded.add(norm(tp).toLowerCase());
+    tp.split(/[·/\s]+/).forEach(p=>{const n=norm(p).toLowerCase();if(n)excluded.add(n);});
+  });
+  const seen=new Set();
+  return (keywords||[]).map(k=>String(k||'').trim()).filter(k=>{
+    const n=norm(k).toLowerCase();
+    if(!n||excluded.has(n)||seen.has(n))return false;
+    seen.add(n);
+    return true;
+  });
+}
+function yes24PreviewFromStore(storeUrl){
+  const u=safeUrl(storeUrl);
+  const m=u.match(/^https?:\/\/(?:www\.)?yes24\.com\/product\/goods\/(\d+)/i);
+  return m?`https://www.yes24.com/Product/Viewer/Preview/${m[1]}`:'';
+}
+function upgradeYes24Cover(url){
+  const u=safeUrl(url);
+  return /^https:\/\/image\.yes24\.com\/goods\/\d+\/L$/i.test(u)?u.replace(/\/L$/i,'/XL'):u;
+}
+async function applyAutoBook(index){
+  const item=autoSearchResults[index];
+  if(!item)return;
+  let merged={...item};
+  // 제목 검색 결과 선택 시 상세 소개가 비어 있거나 AI 키워드 분석이 필요하면 1회 보완 조회
+  if((merged.needsDetail||merged.needsAiKeywords)&&(merged.isbn13||merged.isbn)&&typeof window.searchBooksViaGas==='function'){
+    $('as_status').className='as-status';
+    $('as_status').textContent='도서 상세 정보와 키워드를 분석하는 중입니다...';
+    try{
+      const detailRes=await window.searchBooksViaGas({
+        mode:'detail',
+        query:merged.isbn13||merged.isbn,
+        context:{
+          title:merged.title||'',
+          author:cleanAuthorNames(merged.author||''),
+          publisher:merged.publisher||'',
+          subject:merged.subject||'',
+          nlDesc:merged.nlDesc||'',
+        }
+      });
+      const detail=detailRes?.items?.[0];
+      if(detail){
+        if(!merged.desc&&detail.desc)merged.desc=detail.desc;
+        if(!merged.cover&&detail.cover)merged.cover=detail.cover;
+        if(!merged.storeUrl&&detail.storeUrl)merged.storeUrl=detail.storeUrl;
+        if(!merged.preview&&detail.preview)merged.preview=detail.preview;
+        if(detail.topics?.length){
+          merged.topics=[...new Set([...(merged.topics||[]),...detail.topics])];
+        }
+        // AI 키워드 분석 결과(또는 캐시)가 있으면 우선 반영하고, 실패 시 상세 규칙 키워드로 보완
+        if(detail.keywords?.length){
+          if(detail.keywordSource==='gemini'||detail.keywordSource==='gemini-cache'){
+            merged.keywords=detail.keywords;
+            merged.keywordSource=detail.keywordSource;
+          }else{
+            merged.keywords=[...new Set([...(merged.keywords||[]),...detail.keywords])];
+            merged.keywordSource=detail.keywordSource||'rule';
+          }
+        }
+      }
+    }catch(err){
+      console.warn('Detail/AI fetch skipped:',err);
+    }
+  }
+  const setRadio=(n,v)=>{if(!v)return;document.querySelectorAll(`[name=${n}]`).forEach(i=>i.checked=i.value===v);};
+  const setChecks=(n,arr)=>{if(!Array.isArray(arr)||!arr.length)return;document.querySelectorAll(`[name=${n}]`).forEach(i=>i.checked=arr.includes(i.value));};
+  if(merged.isbn)$('f_isbn').value=cleanIsbn(merged.isbn);
+  if(merged.title)$('f_title').value=merged.title;
+  if(merged.desc)$('f_desc').value=merged.desc;
+  if(merged.author)$('f_author').value=cleanAuthorNames(merged.author);
+  if(merged.publisher)$('f_pub').value=merged.publisher;
+  if(merged.cover)$('f_cover').value=upgradeYes24Cover(merged.cover);
+  const storeUrlVal=safeUrl(merged.storeUrl);
+  if(storeUrlVal)$('f_store').value=storeUrlVal;
+  // YES24 preview URL 우선 사용, GAS 재배포 전에는 storeUrl의 상품 번호로 규칙 생성
+  const realPreview=safeUrl(merged.preview)||yes24PreviewFromStore(storeUrlVal);
+  if(realPreview)$('f_preview').value=realPreview;
+  if(merged.genre)setRadio('genre',merged.genre);
+  if(merged.country)setRadio('country',merged.country);
+  if(merged.topics?.length)setChecks('topic',merged.topics);
+  const selectedTopics=[...document.querySelectorAll('[name=topic]:checked')].map(i=>i.value);
+  const cleanKeywords=excludeTopicKeywords(merged.keywords,selectedTopics);
+  if(cleanKeywords.length)$('f_kw').value=cleanKeywords.slice(0,7).join(', ');
+  const kwNote=merged.keywordSource==='gemini'?' · AI 키워드 분석 적용':merged.keywordSource==='gemini-cache'?' · AI 캐시 적용':' · 규칙 기반 키워드 적용';
+  const previewNote=realPreview?'':' · YES24 상품 번호가 없어 미리보기 URL은 비워 두었습니다.';
+  $('as_status').className='as-status';
+  $('as_status').textContent=`"${merged.title}" 정보가 아래 폼에 채워졌습니다. 두 URL과 키워드를 확인·수정한 뒤 저장해 주세요.${kwNote}${previewNote} (자동 저장되지 않음)`;
+  $('f_title').scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+function openAdd(){
+  editingId=null; $('bookForm').reset(); resetAutoSearch();
+  $('formTitle').textContent='새책 추가하기'; $('submitBtn').textContent='추가하기';
+  $('cancelBtn').style.display='none'; $('pdfHint').textContent=''; $('bulkBox').style.display='block'; go('add');
+}
+function openEdit(id){
+  const b=find(id); editingId=id; $('bookForm').reset(); resetAutoSearch();
+  $('f_isbn').value=b.isbn||'';
+  $('f_title').value=b.title; $('f_desc').value=b.desc; $('f_author').value=b.author; $('f_pub').value=b.publisher;
+  $('f_kw').value=(b.keywords||[]).join(', '); $('f_cover').value=b.cover||'';
+  $('f_store').value=b.storeUrl||''; $('f_preview').value=b.preview||'';
+  const set=(n,v)=>document.querySelectorAll(`[name=${n}]`).forEach(i=>i.checked=Array.isArray(v)?v.includes(i.value):i.value===v);
+  set('owned',b.owned); set('read',b.read?'1':'0'); set('genre',b.genre); set('country',b.country); set('topic',b.topics||[]);
+  $('pdfHint').textContent=b.hasPdf?'✅ PDF가 등록되어 있어요. 새 파일을 고르면 바뀝니다.':'';
+  $('formTitle').textContent='책 정보 편집'; $('submitBtn').textContent='저장하기';
+  $('cancelBtn').style.display='inline-block'; $('bulkBox').style.display='none'; go('add');
+}
+async function saveBook(e){
+  e.preventDefault();
+  const val=n=>(document.querySelector(`[name=${n}]:checked`)||{}).value||'';
+  const old=editingId?find(editingId):null;
+  const selTopics=[...document.querySelectorAll('[name=topic]:checked')].map(i=>i.value);
+  const b={
+    id:editingId||'b'+Date.now(),
+    isbn:cleanIsbn($('f_isbn').value),
+    title:$('f_title').value.trim(), desc:$('f_desc').value.trim(),
+    author:cleanAuthorNames($('f_author').value), publisher:$('f_pub').value.trim(),
+    owned:val('owned'), read:val('read')==='1', genre:val('genre'), country:val('country'),
+    topics:selTopics,
+    keywords:excludeTopicKeywords($('f_kw').value.split(','),selTopics),
+    cover:upgradeYes24Cover($('f_cover').value.trim()),
+    storeUrl:$('f_store').value.trim(),
+    preview:$('f_preview').value.trim(),
+    hasPdf:old?old.hasPdf:false
+  };
+  const file=$('f_pdf').files[0];
+  if(file){await putPdf(b.id,file); b.hasPdf=true;}
+  if(old)books[books.indexOf(old)]=b; else books.unshift(b);
+  saveAll();
+  try{await window.cloudSaveBook(b);}catch(err){console.error(err);alert('Firestore 저장에 실패했어요. 인터넷 연결과 보안 규칙을 확인해 주세요.');return;}
+  alert(old?'저장되었습니다.':'책이 추가되었습니다.'); openBook(b.id);
+}
+async function removeBook(id){
+  if(!confirm('이 책을 삭제할까요?'))return;
+  try{await window.cloudDeleteBook(id);}catch(err){console.error(err);alert('Firestore에서 삭제하지 못했어요.');return;}
+  books=books.filter(b=>b.id!==id); saveAll(); await delPdf(id); go('home');
+}
+
+/* ===== 여러 권 한번에 추가 ===== */
+const COLS=['책 제목','책 소개','작가','출판사','소장 여부','독서 여부','문학 구분','국가 구분','주제 분류','키워드','표지 이미지 URL','미리보기 URL','ISBN'];
+let bulkRows=[];   // 미리보기로 확인한 책 목록
+
+/* 표 형태 글자를 줄·칸으로 나누기 (엑셀 붙여넣기=탭, CSV=쉼표, 따옴표 처리 포함) */
+function parseTable(text){
+  const sep=text.includes('\t')?'\t':',';
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
+    else if(c==='"'&&cell==='') q=true;
+    else if(c===sep){row.push(cell);cell='';}
+    else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';}
+    else if(c!=='\r') cell+=c;
+  }
+  if(cell||row.length){row.push(cell);rows.push(row);}
+  return rows.filter(r=>r.some(v=>v.trim()));   // 빈 줄 제거
+}
+
+/* 입력값을 정해진 분류에 맞추기 ('국내' → '국내문학', '판타지' → '판타지·모험') */
+const norm=s=>String(s||'').replace(/\s/g,'');
+const pick=(s,list)=>norm(s)?list.find(x=>norm(x).startsWith(norm(s)))||'':'';
+const splitList=s=>String(s||'').split(/[\/,;]/).map(x=>x.trim()).filter(Boolean);
+const isYes=s=>/^(소장|읽음|o|y|yes|예|ㅇ|1|v)$/i.test(String(s||'').trim());
+
+/* 한 줄 → 책 정보 하나 (기존 12열 양식과 신규 13열 ISBN 양식 모두 호환) */
+function rowToBook(r,i,isbnIdx=12){
+  const v=k=>(r[k]||'').trim();
+  return {
+    id:'b'+Date.now()+'_'+i,
+    isbn:isbnIdx>=0?cleanIsbn(v(isbnIdx)):'',
+    title:v(0), desc:v(1), author:v(2), publisher:v(3),
+    owned:isYes(v(4))?'소장':'미소장',
+    read:isYes(v(5)),
+    genre:pick(v(6),GENRES), country:pick(v(7),COUNTRIES),
+    topics:[...new Set(splitList(v(8)).map(t=>pick(t,TOPICS)).filter(Boolean))],
+    keywords:splitList(v(9)),
+    cover:v(10), storeUrl:'', preview:v(11), hasPdf:false
+  };
+}
+const isDup=b=>books.some(x=>(b.isbn&&x.isbn&&cleanIsbn(x.isbn)===cleanIsbn(b.isbn))||(x.title===b.title&&x.author===b.author));   // 이미 있는 책인지
+
+/* 미리보기 표 만들기 */
+function previewBulk(){
+  const rows=parseTable($('bulkText').value);
+  let isbnIdx=12;   // 기본: 13번째 열(인덱스 12), 기존 12열 양식은 빈 값으로 자동 처리
+  if(rows.length&&norm(rows[0][0]).includes('제목')){
+    const header=rows.shift().map(h=>norm(h).toLowerCase());
+    const foundIsbn=header.findIndex(h=>h.includes('isbn'));
+    isbnIdx=foundIsbn>=0?foundIsbn:-1;
+  }
+  bulkRows=rows.map((r,i)=>rowToBook(r,i,isbnIdx)).filter(b=>b.title);
+  if(!bulkRows.length){$('bulkPreview').innerHTML='<p class="hint">읽을 수 있는 책이 없어요. 형식을 확인해 주세요.</p>';return;}
+  const n=bulkRows.filter(b=>!isDup(b)).length;
+  $('bulkPreview').innerHTML=`<table class="ptable">
+    <tr><th>#</th><th>제목</th><th>작가</th><th>출판사</th><th>ISBN</th><th>구분</th><th>주제</th><th>상태</th></tr>
+    ${bulkRows.map((b,i)=>`<tr class="${isDup(b)?'dup':''}">
+      <td>${i+1}</td><td>${esc(b.title)}</td><td>${esc(b.author)}</td><td>${esc(b.publisher)}</td>
+      <td>${esc(b.isbn||'-')}</td>
+      <td>${esc(b.genre)} ${esc(b.country)}</td><td>${esc(b.topics.join(', '))}</td>
+      <td>${isDup(b)?'이미 있음':b.owned+' · '+(b.read?'읽음':'안 읽음')}</td></tr>`).join('')}
+  </table>
+  <button class="btn" type="button" onclick="addBulk()">✅ ${n}권 추가하기</button>`;
+}
+
+/* 실제로 저장하기 */
+async function addBulk(){
+  const news=bulkRows.filter(b=>!isDup(b));
+  if(!news.length)return alert('새로 추가할 책이 없어요.');
+  try{await window.cloudSaveManyBooks(news);}catch(err){console.error(err);alert('일괄 저장에 실패했어요. Firestore 보안 규칙과 연결 상태를 확인해 주세요.');return;}
+  books=[...news,...books]; saveAll();
+  alert(`${news.length}권이 추가되었습니다.`);
+  $('bulkText').value=''; $('bulkPreview').innerHTML=''; bulkRows=[];
+  go('search');   // 홈은 미리보기·PDF가 있는 책만 보이므로 검색 화면으로 이동
+}
+
+/* CSV 파일 읽기 (엑셀에서 저장한 한글 CSV가 깨지지 않게 처리) */
+async function loadBulkFile(input){
+  const f=input.files[0]; if(!f)return;
+  const buf=await f.arrayBuffer();
+  let text=new TextDecoder('utf-8').decode(buf);
+  if(text.includes('\uFFFD'))text=new TextDecoder('euc-kr').decode(buf);   // 깨지면 한글(EUC-KR)로 다시 읽기
+  $('bulkText').value=text.replace(/^\uFEFF/,'');
+  input.value=''; previewBulk();
+}
+
+/* 입력 양식 CSV 내려받기 */
+function downloadTemplate(){
+  const sample=['어린 왕자','사막에서 만난 어린 왕자 이야기','생텍쥐페리','열린책들','소장','읽음','아동문학','해외문학','판타지·모험/일상','우정/성장','','',''];
+  const csv='\uFEFF'+[COLS,sample].map(r=>r.map(v=>`"${v}"`).join(',')).join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='책목록_입력양식.csv'; a.click();
+}
+
+/* ===== 시작 ===== */
+buildFilters(); buildFormOpts(); go('home');
+</script>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+  import {
+    getFirestore, collection, getDocs, doc, setDoc, deleteDoc, writeBatch,
+    onSnapshot
+  } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+  // ===== 도서 자동 검색 설정 (Google Apps Script 웹 앱 /exec 주소) =====
+  // /gas/Code.gs 배포 후 발급받은 웹 앱 URL을 아래에 입력하세요. (API 키는 여기에 넣지 마세요!)
+  // 비워 두어도 기존 수동 등록·수정·삭제·CSV 일괄 등록은 정상 작동합니다.
+  const GAS_SEARCH_URL = "https://script.google.com/macros/s/AKfycbx6FI6Ug_g4X5hSGh7Kp8rrJFTeuTEE0MurgYMGF_lp-jRzO6GsGSPqDW3HuYJ2q4mn6Q/exec";
+
+  // Firebase 콘솔 > 프로젝트 설정 > 내 앱에서 복사한 값으로 바꿔 주세요.
+  const firebaseConfig = {
+    apiKey: "AIzaSyByqyDVIOrTPRWDWc6ms6_XyrCptDX4O8c",
+    authDomain: "booknuri-archive-83dc3.firebaseapp.com",
+    projectId: "booknuri-archive-83dc3",
+    storageBucket: "booknuri-archive-83dc3.firebasestorage.app",
+    messagingSenderId: "673388222293",
+    appId: "1:673388222293:web:190746dbee5843cb6e81dc"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const booksRef = collection(db, "books");
+
+  // 도서 자동 검색 (Google Apps Script 무료 중계 서버 경유 — CORS preflight 회피를 위해 text/plain 사용)
+  window.searchBooksViaGas = async ({ mode, query, context }) => {
+    const endpoint = String(GAS_SEARCH_URL || "").trim();
+    if (!endpoint) {
+      throw new Error("GAS 웹 앱 URL이 아직 설정되지 않았습니다. gas/DEPLOY_GUIDE.md 안내에 따라 배포 후 GAS_SEARCH_URL을 입력해 주세요.");
+    }
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(endpoint);
+    } catch {
+      throw new Error("GAS_SEARCH_URL 형식이 올바르지 않습니다.");
+    }
+    if (parsedUrl.protocol !== "https:") {
+      throw new Error("GAS_SEARCH_URL은 https:// 주소여야 합니다.");
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const payload = context ? { mode, query, context } : { mode, query };
+      const response = await fetch(parsedUrl.toString(), {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      if (!response.ok) {
+        throw new Error(`검색 서버 응답 오류 (HTTP ${response.status}). 잠시 후 다시 시도하거나 직접 입력해 주세요.`);
+      }
+      const rawText = await response.text();
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error("검색 서버 응답을 읽지 못했습니다. 웹 앱 배포 권한이 '모든 사용자'이고 /exec 주소인지 확인해 주세요.");
+      }
+      if (!data || data.ok === false) {
+        throw new Error(data?.error || "도서 자동 검색에 실패했습니다. 직접 입력해 주세요.");
+      }
+      return data;
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        throw new Error("검색 요청 시간이 초과되었습니다. 잠시 후 다시 시도하거나 직접 입력해 주세요.");
+      }
+      throw new Error(error?.message || "도서 검색 서버에 연결할 수 없습니다. 직접 입력해 주세요.");
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  // 책 1권 등록 또는 수정
+  window.cloudSaveBook = async (book) => {
+    const { id, ...data } = book;
+    await setDoc(doc(db, "books", String(id)), data);
+  };
+
+  // 여러 권 일괄 등록 (Firestore 배치 한도 500건 이하로 나눔)
+  window.cloudSaveManyBooks = async (items) => {
+    for (let start = 0; start < items.length; start += 450) {
+      const batch = writeBatch(db);
+      items.slice(start, start + 450).forEach(book => {
+        const { id, ...data } = book;
+        batch.set(doc(db, "books", String(id)), data);
+      });
+      await batch.commit();
+    }
+  };
+
+  // 책 삭제
+  window.cloudDeleteBook = async (id) => {
+    await deleteDoc(doc(db, "books", String(id)));
+  };
+
+  // 최초 로드: Firestore가 비어 있고 브라우저에 기존 책이 있으면 한 번 이전
+  async function initializeBooks() {
+    const snapshot = await getDocs(booksRef);
+    if (snapshot.empty) {
+      const oldBooks = JSON.parse(localStorage.getItem("bookpath_books") || "[]");
+      if (oldBooks.length) {
+        await window.cloudSaveManyBooks(oldBooks);
+      }
+    }
+  }
+
+  try {
+    await initializeBooks();
+
+    // 실시간 구독: 다른 브라우저 또는 Firestore 콘솔에서 바꾼 내용도 반영
+    onSnapshot(booksRef, (snapshot) => {
+      const items = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (typeof window.replaceBooksFromFirestore === "function") {
+        window.replaceBooksFromFirestore(items);
+      }
+      console.log("Firestore 동기화 완료:", items.length, "권");
+    }, (error) => {
+      console.error("Firestore 실시간 동기화 오류:", error);
+    });
+  } catch (error) {
+    console.error("Firebase 초기 연결 실패:", error);
+    alert("Firebase 연결에 실패했습니다. firebaseConfig와 Firestore 보안 규칙을 확인해 주세요.");
+  }
+</script>
+
+</body>
+</html>

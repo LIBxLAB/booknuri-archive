@@ -1,0 +1,5 @@
+{
+  "name": "책 사이의 길",
+  "description": "등록된 책의 작가, 출판사, 키워드를 따라 다음 이야기로 이어지는 도서 아카이브",
+  "requestFramePermissions": []
+}
